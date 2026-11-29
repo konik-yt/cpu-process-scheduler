@@ -2,7 +2,7 @@
 #include <iostream>
 #include <iomanip>
 using namespace std;
-bool calculateMetrics(const Process procs[], int n, const TimeSlice slices[], int m, Metrics& out){
+bool calculateMetrics(const Process procs[], int n, const GanttSlice slices[], int m, Metrics& out){
     if(n <= 0 || n > MAX_PROCESSES || m <= 0){
         cout<<"Metrics: no processes or empty timeline\n";
         return false;
@@ -15,6 +15,9 @@ bool calculateMetrics(const Process procs[], int n, const TimeSlice slices[], in
         if(slices[i].end <= slices[i].start){
             cout<<"Metrics: slice "<<i<<" is empty or backwards\n";
             return false;
+        }
+        if(slices[i].pid == -1){ // idle time is not busy time
+            continue;
         }
         busy += slices[i].end - slices[i].start;
         if(slices[i].end > lastEnd){
