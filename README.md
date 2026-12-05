@@ -5,7 +5,7 @@ A CPU process scheduling simulator written in C++ for CS-222 Data Structures & A
 ## Build
 
 ```
-g++ -std=c++17 -Wall -o scheduler main.cpp Parser.cpp Scheduler.cpp MinHeap.cpp Metrics.cpp
+g++ -std=c++17 -Wall -o scheduler main.cpp Menu.cpp Parser.cpp Scheduler.cpp MinHeap.cpp Metrics.cpp
 ```
 
 ## Run
@@ -16,7 +16,9 @@ Pass a workload file:
 ./scheduler samples/basic.txt
 ```
 
-A workload file has one process per line: `pid arrival burst priority`. An optional header line and blank lines are skipped. See `samples/` for examples.
+A menu then lets you run FCFS, SJF or SRTF on the workload, show the loaded processes or load another file. Each run prints the timeline and the metrics.
+
+A workload file has one process per line: `pid arrival burst priority`, separated by spaces or commas, so CSV files work too. PIDs must be 0 or more. An optional header line and blank lines are skipped. See `samples/` for examples.
 
 ## Tests
 

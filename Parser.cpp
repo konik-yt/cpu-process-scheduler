@@ -30,6 +30,11 @@ int loadProcessesFromFile(const string& path, Process out[], int maxCount) {
         seenText = true;
         if (isFirstTextLine && isalpha(static_cast<unsigned char>(line[firstChar]))) continue;
 
+        // Treat commas as spaces so CSV files load too.
+        for (size_t i = 0; i < line.size(); i++) {
+            if (line[i] == ',') line[i] = ' ';
+        }
+
         istringstream in(line);
         int pid, arrival, burst, priority;
         string extra;
@@ -37,8 +42,9 @@ int loadProcessesFromFile(const string& path, Process out[], int maxCount) {
             cout << "Line " << lineNumber << ": expected 4 whole numbers: pid arrival burst priority\n";
             return -1;
         }
-        if (arrival < 0 || burst < 1 || priority < 0) {
-            cout << "Line " << lineNumber << ": arrival and priority must be 0 or more, burst must be 1 or more\n";
+        // PID -1 marks idle time in the Gantt chart, so PIDs must be 0 or more.
+        if (pid < 0 || arrival < 0 || burst < 1 || priority < 0) {
+            cout << "Line " << lineNumber << ": pid, arrival and priority must be 0 or more, burst must be 1 or more\n";
             return -1;
         }
         for (int i = 0; i < count; i++) {
