@@ -17,18 +17,15 @@ static void printTimeline(const GanttSlice gantt[], int count) {
     cout << "\n";
 }
 
-// Usage: scheduler [workload file]
-// With a file, loads the processes from it. Without one, asks for them at the console.
+// Usage: scheduler <workload file>
 int main(int argc, char* argv[]) {
-    if (argc > 2) {
-        cout << "Usage: " << argv[0] << " [workload file]\n";
+    if (argc != 2) {
+        cout << "Usage: " << argv[0] << " <workload file>\n";
         return 1;
     }
 
     Process procs[MAX_PROCESSES];
-    int n;
-    if (argc == 2) n = loadProcessesFromFile(argv[1], procs, MAX_PROCESSES);
-    else n = readProcessesFromConsole(procs, MAX_PROCESSES);
+    int n = loadProcessesFromFile(argv[1], procs, MAX_PROCESSES);
     if (n == -1) return 1;
 
     GanttSlice gantt[MAX_GANTT_SLICES];
