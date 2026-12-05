@@ -1,0 +1,4 @@
+pid arrival burst priority
+1 2 3 1
+2 4 2 2
+3 10 4 1
