@@ -18,3 +18,8 @@ int runSJF(Process procs[], int n, GanttSlice gantt[]);
 // Shortest Remaining Time First (preemptive SJF): always runs the arrived process
 // with the least time left, switching when a shorter one arrives.
 int runSRTF(Process procs[], int n, GanttSlice gantt[]);
+
+// Round Robin (preemptive): each process runs for at most quantum units, then goes to the
+// back of a circular queue. Processes that arrive during a slice queue before the preempted one.
+// Returns the number of slices, or -1 if quantum < 1 or the timeline cannot fit in gantt[].
+int runRR(Process procs[], int n, int quantum, GanttSlice gantt[]);

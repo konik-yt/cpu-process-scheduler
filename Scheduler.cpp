@@ -1,6 +1,8 @@
 #include "Scheduler.h"
 
 #include "MinHeap.h"
+#include "CircularQueue.h"
+#include <iostream>
 
 // Fills order[] with the indices 0..n-1 sorted by arrival time, then PID.
 // Uses insertion sort, which is stable and fast enough for MAX_PROCESSES.
@@ -139,6 +141,63 @@ int runSRTF(Process procs[], int n, GanttSlice gantt[]) {
         } else {
             // Back into the heap; on a tie it still wins because it arrived earlier.
             ready.push(index);
+        }
+    }
+    return count;
+}
+
+int runRR(Process procs[], int n, int quantum, GanttSlice gantt[]) {
+    if (quantum < 1) {
+        std::cout << "Round Robin: the time quantum must be 1 or more\n";
+        return -1;
+    }
+    int worstSlices = n; // idle gaps, at most one per process
+    for (int i = 0; i < n; i++) worstSlices += (procs[i].burstTime + quantum - 1) / quantum;
+    if (worstSlices > MAX_GANTT_SLICES) {
+        std::cout << "Round Robin: quantum " << quantum << " could need " << worstSlices << " slices, the limit is " << MAX_GANTT_SLICES << "\n";
+        return -1;
+    }
+    resetAll(procs, n);
+    int order[MAX_PROCESSES];
+    sortByArrival(procs, n, order);
+
+    CircularQueue<int> ready; // holds indices into procs[], like MinHeap
+    int count = 0;
+    int time = 0;
+    int next = 0;
+    int finished = 0;
+
+    while (finished < n) {
+        while (next < n && procs[order[next]].arrivalTime <= time) {
+            ready.enque(order[next]);
+            next++;
+        }
+        if (ready.isEmpty()) {
+            int arrival = procs[order[next]].arrivalTime;
+            addSlice(gantt, count, -1, time, arrival);
+            time = arrival;
+            continue;
+        }
+
+        int index;
+        ready.dequeue(index);
+        Process& p = procs[index];
+        if (!p.hasStarted()) p.startTime = time;
+        int run = p.remainingTime < quantum ? p.remainingTime : quantum;
+        p.remainingTime -= run;
+        addSlice(gantt, count, p.pid, time, time + run);
+        time += run;
+
+        // Arrivals up to the end of the slice join before the preempted process.
+        while (next < n && procs[order[next]].arrivalTime <= time) {
+            ready.enque(order[next]);
+            next++;
+        }
+        if (p.isFinished()) {
+            p.completionTime = time;
+            finished++;
+        } else {
+            ready.enque(index);
         }
     }
     return count;
