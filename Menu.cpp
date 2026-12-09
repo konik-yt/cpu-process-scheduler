@@ -16,12 +16,19 @@ using namespace std;
 struct Algorithm {
     const char* name;
     int (*run)(Process procs[], int n, GanttSlice gantt[]);
+    bool needsQuantum; // asks for a time quantum before running
 };
+
+static int timeQuantum = 2; // set by readQuantum() before Round Robin runs
+static int runRoundRobin(Process procs[], int n, GanttSlice gantt[]) {
+    return runRR(procs, n, timeQuantum, gantt);
+}
 
 static const Algorithm ALGORITHMS[] = {
     {"FCFS", runFCFS},
     {"SJF (non-preemptive)", runSJF},
     {"SRTF (preemptive SJF)", runSRTF},
+    {"Round Robin", runRoundRobin, true},
 };
 static const int ALGORITHM_COUNT = sizeof(ALGORITHMS) / sizeof(ALGORITHMS[0]);
 
@@ -51,6 +58,7 @@ static void printProcesses(const Process procs[], int n) {
 static void runAlgorithm(const Algorithm& algorithm, Process procs[], int n) {
     GanttSlice gantt[MAX_GANTT_SLICES];
     int count = algorithm.run(procs, n, gantt);
+    if (count < 0) return; // the algorithm already printed why
 
     cout << "\n" << algorithm.name << " timeline\n";
     printTimeline(gantt, count);
@@ -69,6 +77,19 @@ static bool readNumber(int& number, bool& valid) {
     istringstream in(line);
     string extra;
     valid = (in >> number) && !(in >> extra);
+    return true;
+}
+
+// Asks for the Round Robin time quantum. Returns false if input has ended.
+// Sets ok to false if the answer is not a whole number of 1 or more.
+static bool readQuantum(bool& ok) {
+    cout << "Time quantum: ";
+    int quantum;
+    bool valid;
+    if (!readNumber(quantum, valid)) return false;
+    ok = valid && quantum >= 1;
+    if (!ok) cout << "The quantum must be a whole number of 1 or more\n";
+    else timeQuantum = quantum;
     return true;
 }
 
@@ -120,7 +141,13 @@ int runMenu(const string& path) {
         if (choice == EXIT_CHOICE) {
             return 0;
         } else if (choice >= 1 && choice <= ALGORITHM_COUNT) {
-            runAlgorithm(ALGORITHMS[choice - 1], procs, n);
+            const Algorithm& algorithm = ALGORITHMS[choice - 1];
+            bool ready = true;
+            if (algorithm.needsQuantum && !readQuantum(ready)) {
+                cout << "\n";
+                return 0;
+            }
+            if (ready) runAlgorithm(algorithm, procs, n);
         } else if (choice == SHOW_PROCESSES) {
             printProcesses(procs, n);
         } else if (choice == LOAD_FILE) {
