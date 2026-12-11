@@ -9,14 +9,14 @@ void report(const char* name, bool ok){
         failures++;
     }
 }
-ComparisonResult made(const char* name, bool ok, double waiting, double turnaround){
+ComparisonResult made(const char* name, bool ok, double waiting, double response){
     ComparisonResult r;
     r.name = name;
     r.ok = ok;
     r.metrics.count = 0;
     r.metrics.avgWaiting = waiting;
-    r.metrics.avgTurnaround = turnaround;
-    r.metrics.avgResponse = 0;
+    r.metrics.avgTurnaround = 0;
+    r.metrics.avgResponse = response;
     r.metrics.cpuUtilization = 0;
     r.metrics.throughput = 0;
     return r;
@@ -39,13 +39,13 @@ int runRoundRobin(Process procs[], int n, GanttSlice gantt[]){
 int main(){
     int order[MAX_COMPARED];
 
-    ComparisonResult a[4]={made("A",true,8.75,15.25),made("B",true,7.75,14.25),made("C",true,6.5,13),made("D",true,12.75,19.25)};
+    ComparisonResult a[4]={made("A",true,8.75,8.75),made("B",true,7.75,7.75),made("C",true,6.5,4.25),made("D",true,12.75,2)};
     int w1[4]={2,1,0,3};
     report("ranks by average waiting", sameOrder(order, rankByWaiting(a,4,order), w1, 4));
 
     ComparisonResult b[3]={made("A",true,5,12),made("B",true,5,10),made("C",true,5,12)};
     int w2[3]={1,0,2};
-    report("equal waiting: lower turnaround first, then table order", sameOrder(order, rankByWaiting(b,3,order), w2, 3));
+    report("equal waiting: lower response first, then table order", sameOrder(order, rankByWaiting(b,3,order), w2, 3));
 
     ComparisonResult c[3]={made("A",true,4,9),made("B",false,0,0),made("C",true,3,9)};
     int w3[2]={2,0};
@@ -75,6 +75,7 @@ int main(){
     timeQuantum = 0;
     Metrics unused;
     report("a failed scheduler is reported", !runOnCopy(runRoundRobin, procs, 4, unused));
+    report("too many processes rejected", !runOnCopy(runFCFS, procs, MAX_PROCESSES + 1, unused));
 
     cout<<(failures == 0 ? "ALL PASSED" : "SOME FAILED")<<"\n";
     return failures;

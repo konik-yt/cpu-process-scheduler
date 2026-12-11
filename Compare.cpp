@@ -11,6 +11,7 @@ static const double TIE_EPSILON = 1e-9;
 bool runOnCopy(SchedulerFunction run, const Process procs[], int n, Metrics& out) {
     // Schedulers change remainingTime, startTime and completionTime, so each one
     // gets its own copy and every algorithm starts from the same workload.
+    if (n <= 0 || n > MAX_PROCESSES) return false;
     Process copy[MAX_PROCESSES];
     for (int i = 0; i < n; i++) {
         copy[i] = procs[i];
@@ -28,7 +29,9 @@ static bool ranksBefore(const ComparisonResult& a, const ComparisonResult& b) {
     double waitDiff = a.metrics.avgWaiting - b.metrics.avgWaiting;
     if (waitDiff < -TIE_EPSILON) return true;
     if (waitDiff > TIE_EPSILON) return false;
-    return a.metrics.avgTurnaround < b.metrics.avgTurnaround - TIE_EPSILON;
+    // Equal waiting means equal turnaround too (turnaround is waiting plus the same
+    // bursts), so response time is the tie-breaker that can tell algorithms apart.
+    return a.metrics.avgResponse < b.metrics.avgResponse - TIE_EPSILON;
 }
 
 static bool sameRank(const ComparisonResult& a, const ComparisonResult& b) {
@@ -53,6 +56,10 @@ int rankByWaiting(const ComparisonResult results[], int count, int order[]) {
 }
 
 void printComparison(const ComparisonResult results[], int count) {
+    if (count > MAX_COMPARED) {
+        cout << "Comparison: " << count << " algorithms, the limit is " << MAX_COMPARED << "\n";
+        return;
+    }
     int nameWidth = 9; // length of "Algorithm"
     for (int i = 0; i < count; i++) {
         if ((int)results[i].name.size() > nameWidth) nameWidth = results[i].name.size();
@@ -85,14 +92,14 @@ void printComparison(const ComparisonResult results[], int count) {
         return;
     }
 
-    cout << "\nRanking by average waiting time (ties: lower average turnaround)\n";
+    cout << "\nRanking by average waiting time (ties: lower average response)\n";
     int place = 1;
     for (int r = 0; r < ranked; r++) {
         // Equal results share a place, like 1, 2, 2, 4.
         if (r > 0 && !sameRank(results[order[r]], results[order[r - 1]])) place = r + 1;
         const ComparisonResult& result = results[order[r]];
-        cout << place << ". " << result.name << "  (waiting " << result.metrics.avgWaiting << ", turnaround "
-             << result.metrics.avgTurnaround << ")\n";
+        cout << place << ". " << result.name << "  (waiting " << result.metrics.avgWaiting << ", response "
+             << result.metrics.avgResponse << ")\n";
     }
 
     const ComparisonResult& best = results[order[0]];

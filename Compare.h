@@ -22,12 +22,13 @@ typedef int (*SchedulerFunction)(Process procs[], int n, GanttSlice gantt[]);
 
 // Runs one scheduler on a fresh copy of procs[0..n-1], so the caller's processes keep
 // their fields, and computes the metrics from the timeline it returns.
-// Returns false (the scheduler or calculateMetrics prints why) if the run failed.
+// Returns false if n is not 1..MAX_PROCESSES or the run failed (the scheduler or
+// calculateMetrics prints why).
 bool runOnCopy(SchedulerFunction run, const Process procs[], int n, Metrics& out);
 
 // Fills order[] with the indices of the successful results, best first: lowest average
-// waiting time, then lowest average turnaround time, then the order of results[].
-// Uses insertion sort. Returns how many indices were written.
+// waiting time, then lowest average response time, then the order of results[].
+// Uses insertion sort. order[] needs room for count indices. Returns how many were written.
 int rankByWaiting(const ComparisonResult results[], int count, int order[]);
 
 // Prints the side-by-side table (count is at most MAX_COMPARED), the ranking and the best algorithm.
