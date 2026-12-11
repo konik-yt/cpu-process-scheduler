@@ -5,7 +5,7 @@ A CPU process scheduling simulator written in C++ for CS-222 Data Structures & A
 ## Build
 
 ```
-g++ -std=c++17 -Wall -o scheduler main.cpp Menu.cpp Parser.cpp Scheduler.cpp MinHeap.cpp Metrics.cpp
+g++ -std=c++17 -Wall -o scheduler main.cpp Menu.cpp Parser.cpp Scheduler.cpp MinHeap.cpp Metrics.cpp Compare.cpp
 ```
 
 ## Run
@@ -16,7 +16,29 @@ Pass a workload file:
 ./scheduler samples/basic.txt
 ```
 
-A menu then lets you run FCFS, SJF, SRTF or Round Robin (it asks for the time quantum) on the workload, show the loaded processes or load another file. Each run prints the timeline and the metrics.
+A menu then lets you run FCFS, SJF, SRTF or Round Robin (it asks for the time quantum) on the workload, compare all of them, show the loaded processes or load another file. Each run prints the timeline and the metrics.
+
+### Comparison mode
+
+Choose "Compare all algorithms" to run every algorithm in the menu on the loaded workload. It asks once for the Round Robin time quantum, runs each algorithm on its own copy of the processes, and prints one row per algorithm with the average waiting, turnaround (TAT) and response time, CPU utilization and throughput. It then ranks the algorithms by average waiting time (ties go to the lower average turnaround) and names the best one. On `samples/basic.txt` with a quantum of 2:
+
+```
+Algorithm                Avg wait   Avg TAT  Avg resp   CPU util  Throughput
+FCFS                         8.75     15.25      8.75    100.00%        0.15
+SJF (non-preemptive)         7.75     14.25      7.75    100.00%        0.15
+SRTF (preemptive SJF)        6.50     13.00      4.25    100.00%        0.15
+Round Robin (q=2)           12.75     19.25      2.00    100.00%        0.15
+
+Ranking by average waiting time (ties: lower average turnaround)
+1. SRTF (preemptive SJF)  (waiting 6.50, turnaround 13.00)
+2. SJF (non-preemptive)  (waiting 7.75, turnaround 14.25)
+3. FCFS  (waiting 8.75, turnaround 15.25)
+4. Round Robin (q=2)  (waiting 12.75, turnaround 19.25)
+
+Best: SRTF (preemptive SJF), with the lowest average waiting time of 6.50
+```
+
+A new algorithm joins the comparison once it has a line in the `ALGORITHMS` table in `Menu.cpp`.
 
 A workload file has one process per line: `pid arrival burst priority`, separated by spaces or commas, so CSV files work too. PIDs must be 0 or more. An optional header line and blank lines are skipped. See `samples/` for examples.
 
@@ -26,4 +48,5 @@ A workload file has one process per line: `pid arrival burst priority`, separate
 g++ -std=c++17 -o testqueue TestQueue.cpp && ./testqueue
 g++ -std=c++17 -o testmetrics TestMetrics.cpp Metrics.cpp && ./testmetrics
 g++ -std=c++17 -o testrr TestRR.cpp Scheduler.cpp MinHeap.cpp Metrics.cpp && ./testrr
+g++ -std=c++17 -o testcompare TestCompare.cpp Compare.cpp Scheduler.cpp MinHeap.cpp Metrics.cpp && ./testcompare
 ```
