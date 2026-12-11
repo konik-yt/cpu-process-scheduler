@@ -4,6 +4,7 @@
 #include <iostream>
 #include <sstream>
 
+#include "Compare.h"
 #include "GanttSlice.h"
 #include "Metrics.h"
 #include "Parser.h"
@@ -12,10 +13,11 @@
 using namespace std;
 
 // Every algorithm the menu can run. They all take the same arguments and return
-// the number of Gantt slices, so adding one only needs a new line here.
+// the number of Gantt slices, so adding one only needs a new line here. Comparison
+// mode runs every line of this table, so a new algorithm is compared too.
 struct Algorithm {
     const char* name;
-    int (*run)(Process procs[], int n, GanttSlice gantt[]);
+    SchedulerFunction run;
     bool needsQuantum; // asks for a time quantum before running
 };
 
@@ -32,9 +34,12 @@ static const Algorithm ALGORITHMS[] = {
 };
 static const int ALGORITHM_COUNT = sizeof(ALGORITHMS) / sizeof(ALGORITHMS[0]);
 
+static_assert(ALGORITHM_COUNT <= MAX_COMPARED, "raise MAX_COMPARED in Compare.h");
+
 // Menu numbers after the algorithms.
-static const int SHOW_PROCESSES = ALGORITHM_COUNT + 1;
-static const int LOAD_FILE = ALGORITHM_COUNT + 2;
+static const int COMPARE_ALL = ALGORITHM_COUNT + 1;
+static const int SHOW_PROCESSES = ALGORITHM_COUNT + 2;
+static const int LOAD_FILE = ALGORITHM_COUNT + 3;
 static const int EXIT_CHOICE = 0;
 
 // Prints the timeline one slice at a time, for example: [P1 0-8] [idle 8-10]
@@ -93,6 +98,28 @@ static bool readQuantum(bool& ok) {
     return true;
 }
 
+// Runs every algorithm in ALGORITHMS on its own copy of the processes, then prints
+// the table and ranking. Asks for the time quantum once if any algorithm needs it,
+// and goes back to the menu if the answer is not valid. Returns false if input has ended.
+static bool compareAll(const Process procs[], int n) {
+    for (int i = 0; i < ALGORITHM_COUNT; i++) {
+        if (!ALGORITHMS[i].needsQuantum) continue;
+        bool ok;
+        if (!readQuantum(ok)) return false;
+        if (!ok) return true;
+        break;
+    }
+
+    ComparisonResult results[MAX_COMPARED];
+    for (int i = 0; i < ALGORITHM_COUNT; i++) {
+        results[i].name = ALGORITHMS[i].name;
+        if (ALGORITHMS[i].needsQuantum) results[i].name += " (q=" + to_string(timeQuantum) + ")";
+        results[i].ok = runOnCopy(ALGORITHMS[i].run, procs, n, results[i].metrics);
+    }
+    printComparison(results, ALGORITHM_COUNT);
+    return true;
+}
+
 // Removes spaces around a typed path, then one pair of surrounding quotes.
 // Dragging a file into the terminal or using "Copy as path" adds the quotes.
 static string trimPath(const string& path) {
@@ -122,6 +149,7 @@ int runMenu(const string& path) {
         for (int i = 0; i < ALGORITHM_COUNT; i++) {
             cout << (i + 1) << ". " << ALGORITHMS[i].name << "\n";
         }
+        cout << COMPARE_ALL << ". Compare all algorithms\n";
         cout << SHOW_PROCESSES << ". Show processes\n";
         cout << LOAD_FILE << ". Load another workload file\n";
         cout << EXIT_CHOICE << ". Exit\n";
@@ -148,6 +176,11 @@ int runMenu(const string& path) {
                 return 0;
             }
             if (ready) runAlgorithm(algorithm, procs, n);
+        } else if (choice == COMPARE_ALL) {
+            if (!compareAll(procs, n)) {
+                cout << "\n";
+                return 0;
+            }
         } else if (choice == SHOW_PROCESSES) {
             printProcesses(procs, n);
         } else if (choice == LOAD_FILE) {
