@@ -26,4 +26,5 @@ A workload file has one process per line: `pid arrival burst priority`, separate
 g++ -std=c++17 -o testqueue TestQueue.cpp && ./testqueue
 g++ -std=c++17 -o testmetrics TestMetrics.cpp Metrics.cpp && ./testmetrics
 g++ -std=c++17 -o testrr TestRR.cpp Scheduler.cpp MinHeap.cpp Metrics.cpp && ./testrr
+g++ -std=c++17 -o testscheduler TestScheduler.cpp Scheduler.cpp MinHeap.cpp Parser.cpp && ./testscheduler
 ```
