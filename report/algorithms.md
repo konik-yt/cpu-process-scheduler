@@ -16,7 +16,7 @@ int runSRTF(Process procs[], int n, GanttSlice gantt[]);
 
 Each one:
 
-1. Calls `reset()` on every process, so the same array can be run through several algorithms in a row (comparison mode depends on this).
+1. Calls `reset()` on every process, so the same array can be run through several algorithms in a row. Comparison mode does not rely on this: it gives each algorithm its own copy of the processes, so the loaded workload never changes.
 2. Simulates the CPU from time 0 until every process has finished.
 3. Fills in `startTime` and `completionTime` for each process. The processes stay in their original order in `procs[]`.
 4. Writes the timeline to `gantt[]` as a list of `GanttSlice {pid, start, end}` blocks, using `pid = -1` for idle time, and returns how many slices there are.
