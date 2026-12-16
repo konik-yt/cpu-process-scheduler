@@ -2,11 +2,17 @@
 
 MinHeap::MinHeap(const Process procs[], HeapKey key) : procs(procs), key(key), size(0) {}
 
+static int keyOf(const Process& p, HeapKey key) {
+    if (key == BY_BURST) return p.burstTime;
+    if (key == BY_REMAINING) return p.remainingTime;
+    return p.priority;
+}
+
 bool MinHeap::less(int a, int b) const {
     const Process& p = procs[a];
     const Process& q = procs[b];
-    int pKey = (key == BY_BURST) ? p.burstTime : p.remainingTime;
-    int qKey = (key == BY_BURST) ? q.burstTime : q.remainingTime;
+    int pKey = keyOf(p, key);
+    int qKey = keyOf(q, key);
     if (pKey != qKey) return pKey < qKey;
     if (p.arrivalTime != q.arrivalTime) return p.arrivalTime < q.arrivalTime;
     return p.pid < q.pid;
