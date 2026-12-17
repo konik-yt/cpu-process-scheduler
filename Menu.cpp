@@ -5,6 +5,7 @@
 #include <sstream>
 
 #include "Compare.h"
+#include "Gantt.h"
 #include "GanttSlice.h"
 #include "Metrics.h"
 #include "Parser.h"
@@ -31,6 +32,8 @@ static const Algorithm ALGORITHMS[] = {
     {"SJF (non-preemptive)", runSJF},
     {"SRTF (preemptive SJF)", runSRTF},
     {"Round Robin", runRoundRobin, true},
+    {"Priority (non-preemptive)", runPriority},
+    {"Priority (preemptive)", runPriorityPreemptive},
 };
 static const int ALGORITHM_COUNT = sizeof(ALGORITHMS) / sizeof(ALGORITHMS[0]);
 
@@ -67,6 +70,8 @@ static void runAlgorithm(const Algorithm& algorithm, Process procs[], int n) {
 
     cout << "\n" << algorithm.name << " timeline\n";
     printTimeline(gantt, count);
+    cout << "\n";
+    printGanttChart(gantt, count);
 
     Metrics metrics;
     if (!calculateMetrics(procs, n, gantt, count, metrics)) return;

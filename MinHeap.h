@@ -6,7 +6,8 @@
 // What the heap orders processes by. Ties are broken by earlier arrival, then lower PID.
 enum HeapKey {
     BY_BURST,      // shortest burst time first (SJF)
-    BY_REMAINING   // shortest remaining time first (SRTF)
+    BY_REMAINING,  // shortest remaining time first (SRTF)
+    BY_PRIORITY    // lowest priority number first (Priority scheduling)
 };
 
 // A binary min-heap of process indices, used as the ready queue.

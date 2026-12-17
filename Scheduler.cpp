@@ -202,3 +202,57 @@ int runRR(Process procs[], int n, int quantum, GanttSlice gantt[]) {
     }
     return count;
 }
+
+// Shared by both Priority modes: always runs the best process in the heap. A preemptive run
+// stops at the next arrival so a better process can take over; otherwise it runs to the end.
+static int runByHeap(Process procs[], int n, GanttSlice gantt[], HeapKey key, bool preemptive) {
+    resetAll(procs, n);
+    int order[MAX_PROCESSES];
+    sortByArrival(procs, n, order);
+
+    MinHeap ready(procs, key);
+    int count = 0;
+    int time = 0;
+    int next = 0;
+    int finished = 0;
+
+    while (finished < n) {
+        while (next < n && procs[order[next]].arrivalTime <= time) {
+            ready.push(order[next]);
+            next++;
+        }
+        if (ready.isEmpty()) {
+            int arrival = procs[order[next]].arrivalTime;
+            addSlice(gantt, count, -1, time, arrival);
+            time = arrival;
+            continue;
+        }
+
+        int index = ready.pop();
+        Process& p = procs[index];
+        if (!p.hasStarted()) p.startTime = time;
+        int runUntil = time + p.remainingTime;
+        if (preemptive && next < n && procs[order[next]].arrivalTime < runUntil) {
+            runUntil = procs[order[next]].arrivalTime;
+        }
+        p.remainingTime -= runUntil - time;
+        addSlice(gantt, count, p.pid, time, runUntil);
+        time = runUntil;
+
+        if (p.isFinished()) {
+            p.completionTime = time;
+            finished++;
+        } else {
+            ready.push(index); // on an equal priority it still wins, it arrived earlier
+        }
+    }
+    return count;
+}
+
+int runPriority(Process procs[], int n, GanttSlice gantt[]) {
+    return runByHeap(procs, n, gantt, BY_PRIORITY, false);
+}
+
+int runPriorityPreemptive(Process procs[], int n, GanttSlice gantt[]) {
+    return runByHeap(procs, n, gantt, BY_PRIORITY, true);
+}
