@@ -1,0 +1,19 @@
+{
+  "description": "The scheduler's console menu, for the web page. Each choice is the number you type in the console menu, so the list must stay in the same order as ALGORITHMS in Menu.cpp. web/server.py checks this when it starts.",
+  "workloads": [
+    "samples/basic.txt",
+    "samples/idle-gaps.txt",
+    "samples/mixed.txt"
+  ],
+  "algorithms": [
+    { "choice": 1, "name": "FCFS", "needsQuantum": false },
+    { "choice": 2, "name": "SJF (non-preemptive)", "needsQuantum": false },
+    { "choice": 3, "name": "SRTF (preemptive SJF)", "needsQuantum": false },
+    { "choice": 4, "name": "Round Robin", "needsQuantum": true },
+    { "choice": 5, "name": "Priority (non-preemptive)", "needsQuantum": false },
+    { "choice": 6, "name": "Priority (preemptive)", "needsQuantum": false }
+  ],
+  "defaultQuantum": 2,
+  "showProcesses": 8,
+  "exit": 0
+}
