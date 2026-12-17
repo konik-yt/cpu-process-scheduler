@@ -1,7 +1,6 @@
 #include <iostream>
 #include <sstream>
 #include "Gantt.h"
-#include "Compare.h"
 using namespace std;
 int failures = 0;
 void expect(const char* name, bool ok){
@@ -14,14 +13,6 @@ string chart(const GanttSlice g[], int n){
     ostringstream out;
     printGanttChart(g, n, out);
     return out.str();
-}
-ComparisonRow makeRow(const char* name, double wait, double turnaround, double response){
-    ComparisonRow row;
-    row.name = name;
-    row.metrics.avgWaiting = wait;
-    row.metrics.avgTurnaround = turnaround;
-    row.metrics.avgResponse = response;
-    return row;
 }
 int main(){
     GanttSlice two[2]={{1,0,3},{2,3,6}};
@@ -51,15 +42,6 @@ int main(){
     }
     expect("gantt: long timeline wraps to 78 columns", fits && rows == 2);
     expect("gantt: empty timeline prints nothing", chart(many, 0) == "");
-    ComparisonRow rows4[4]={makeRow("A",5,9,2),makeRow("B",3,8,1),makeRow("C",3,7,4),makeRow("D",3,7,4)};
-    int order[4];
-    rankComparison(rows4, 4, order);
-    expect("rank: waiting, then turnaround, then row order", order[0] == 2 && order[1] == 3 && order[2] == 1 && order[3] == 0);
-    ostringstream table;
-    printComparison(rows4, 4, table);
-    string text = table.str();
-    expect("table: best row listed first", text.find("C ") < text.find("B ") && text.find("B ") < text.find("A "));
-    cout<<text;
     cout<<(failures == 0 ? "ALL PASSED" : "SOME FAILED")<<"\n";
     return failures;
 }

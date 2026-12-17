@@ -14,10 +14,11 @@
 using namespace std;
 
 // Every algorithm the menu can run. They all take the same arguments and return
-// the number of Gantt slices, so adding one only needs a new line here.
+// the number of Gantt slices, so adding one only needs a new line here. Comparison
+// mode runs every line of this table, so a new algorithm is compared too.
 struct Algorithm {
     const char* name;
-    int (*run)(Process procs[], int n, GanttSlice gantt[]);
+    SchedulerFunction run;
     bool needsQuantum; // asks for a time quantum before running
 };
 
@@ -35,6 +36,8 @@ static const Algorithm ALGORITHMS[] = {
     {"Priority (preemptive)", runPriorityPreemptive},
 };
 static const int ALGORITHM_COUNT = sizeof(ALGORITHMS) / sizeof(ALGORITHMS[0]);
+
+static_assert(ALGORITHM_COUNT <= MAX_COMPARED, "raise MAX_COMPARED in Compare.h");
 
 // Menu numbers after the algorithms.
 static const int COMPARE_ALL = ALGORITHM_COUNT + 1;
@@ -76,27 +79,6 @@ static void runAlgorithm(const Algorithm& algorithm, Process procs[], int n) {
     printMetrics(metrics);
 }
 
-// Runs every algorithm in the table on the workload and prints them ranked.
-static void compareAll(Process procs[], int n) {
-    ComparisonRow rows[MAX_COMPARE_ROWS];
-    int rowCount = 0;
-    for (int i = 0; i < ALGORITHM_COUNT; i++) {
-        GanttSlice gantt[MAX_GANTT_SLICES];
-        int count = ALGORITHMS[i].run(procs, n, gantt);
-        ComparisonRow& row = rows[rowCount];
-        if (count < 0 || !calculateMetrics(procs, n, gantt, count, row.metrics)) {
-            cout << ALGORITHMS[i].name << " skipped\n";
-            continue;
-        }
-        row.name = ALGORITHMS[i].name;
-        if (ALGORITHMS[i].needsQuantum) row.name += " (q=" + to_string(timeQuantum) + ")";
-        rowCount++;
-    }
-    if (rowCount == 0) return;
-    cout << "\n";
-    printComparison(rows, rowCount);
-}
-
 // Reads one line and turns it into a whole number.
 // Returns false if input has ended. Sets valid to false if the line is not a single number.
 static bool readNumber(int& number, bool& valid) {
@@ -118,6 +100,28 @@ static bool readQuantum(bool& ok) {
     ok = valid && quantum >= 1;
     if (!ok) cout << "The quantum must be a whole number of 1 or more\n";
     else timeQuantum = quantum;
+    return true;
+}
+
+// Runs every algorithm in ALGORITHMS on its own copy of the processes, then prints
+// the table and ranking. Asks for the time quantum once if any algorithm needs it,
+// and goes back to the menu if the answer is not valid. Returns false if input has ended.
+static bool compareAll(const Process procs[], int n) {
+    for (int i = 0; i < ALGORITHM_COUNT; i++) {
+        if (!ALGORITHMS[i].needsQuantum) continue;
+        bool ok;
+        if (!readQuantum(ok)) return false;
+        if (!ok) return true;
+        break;
+    }
+
+    ComparisonResult results[MAX_COMPARED];
+    for (int i = 0; i < ALGORITHM_COUNT; i++) {
+        results[i].name = ALGORITHMS[i].name;
+        if (ALGORITHMS[i].needsQuantum) results[i].name += " (q=" + to_string(timeQuantum) + ")";
+        results[i].ok = runOnCopy(ALGORITHMS[i].run, procs, n, results[i].metrics);
+    }
+    printComparison(results, ALGORITHM_COUNT);
     return true;
 }
 
@@ -178,12 +182,10 @@ int runMenu(const string& path) {
             }
             if (ready) runAlgorithm(algorithm, procs, n);
         } else if (choice == COMPARE_ALL) {
-            bool ready = true;
-            if (!readQuantum(ready)) { // the table has Round Robin, so ask for its quantum once
+            if (!compareAll(procs, n)) {
                 cout << "\n";
                 return 0;
             }
-            if (ready) compareAll(procs, n);
         } else if (choice == SHOW_PROCESSES) {
             printProcesses(procs, n);
         } else if (choice == LOAD_FILE) {
