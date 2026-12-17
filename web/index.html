@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scheduler run viewer</title>
+<style>
+  body { margin: 0; padding: 32px 24px; font-family: system-ui, sans-serif; color: #111827; }
+  main { max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 28px; margin: 24px 0; }
+  h2 { font-size: 18px; margin: 24px 0 12px; }
+  #error { color: #b91c1c; }
+  select, input, button { font: inherit; }
+
+  .field { margin: 8px 0; }
+  .field label { display: inline-block; width: 120px; }
+  .buttons { margin-top: 12px; display: flex; gap: 8px; }
+  button { padding: 6px 16px; }
+
+  /* The chart and its time row are positioned in percent of the whole run. */
+  #chart, #times { position: relative; width: 100%; }
+  #chart { height: 56px; }
+  #times { height: 20px; margin-top: 6px; font-size: 14px; }
+  .box {
+    position: absolute; top: 0; height: 100%; box-sizing: border-box;
+    border-right: 1px solid #ffffff; color: #ffffff; font-weight: 600;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    overflow: hidden; line-height: 1.25;
+  }
+  .range { font-size: 12px; font-weight: 400; white-space: nowrap; }
+  .idle { background: #d1d5db; color: #374151; font-weight: 400; }
+  .time { position: absolute; transform: translateX(-50%); }
+
+  table { border-collapse: collapse; width: 100%; }
+  th, td { border-bottom: 1px solid #d1d5db; padding: 8px 12px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { border-bottom: 2px solid #111827; }
+  #averages p { margin: 4px 0; }
+  pre { background: #f3f4f6; padding: 12px; overflow-x: auto; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <section id="menu" hidden>
+    <h2>Menu</h2>
+    <div class="field">
+      <label for="workload">Workload</label>
+      <select id="workload"></select>
+    </div>
+    <div class="field">
+      <label for="choice">Algorithm</label>
+      <select id="choice"></select>
+    </div>
+    <div class="field" id="quantum-field" hidden>
+      <label for="quantum">Time quantum</label>
+      <input id="quantum" type="number" min="1" step="1">
+    </div>
+    <div class="buttons">
+      <button id="run-button" type="button">Run</button>
+      <button id="processes-button" type="button">Show processes</button>
+    </div>
+  </section>
+
+  <p id="no-server" hidden>
+    The menu needs the local server. Run <code>python web/server.py</code> and open http://localhost:8000/.
+    You can still open a saved run below.
+  </p>
+
+  <p>
+    <label for="file">Or open a saved run:</label>
+    <input id="file" type="file" accept=".json">
+  </p>
+  <p id="error"></p>
+
+  <div id="processes-view" hidden>
+    <h1 id="processes-title"></h1>
+    <table>
+      <thead>
+        <tr><th>Process</th><th>Arrival</th><th>Burst</th><th>Priority</th></tr>
+      </thead>
+      <tbody id="process-rows"></tbody>
+    </table>
+  </div>
+
+  <div id="run-view" hidden>
+    <h1 id="algorithm"></h1>
+
+    <h2>Gantt chart</h2>
+    <div id="chart"></div>
+    <div id="times"></div>
+
+    <h2>Metrics</h2>
+    <table>
+      <thead>
+        <tr><th>Process</th><th>Completion</th><th>Turnaround</th><th>Waiting</th><th>Response</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div id="averages"></div>
+  </div>
+
+  <details id="console-box" hidden>
+    <summary>Console output</summary>
+    <pre id="console"></pre>
+  </details>
+</main>
+
+<script>
+// One colour per process, picked by pid, so P1 has the same colour in every run.
+const COLOURS = ["#1d4ed8", "#c2410c", "#0f766e", "#7c3aed", "#be185d", "#4d7c0f"];
+
+const $ = (id) => document.getElementById(id);
+let menu = null; // web/menu.json: the console menu's choices
+
+// Makes an element with the given text. textContent never runs HTML from a file.
+function make(tag, text, className) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+// Shows one view (the run or the process list) and hides the other.
+function showView(id) {
+  for (const view of ["run-view", "processes-view"]) $(view).hidden = view !== id;
+}
+
+function showError(message) {
+  $("error").textContent = message;
+  if (message) showView(null);
+}
+
+// ---- The menu ----
+
+// Builds the menu from menu.json. Opened from disk (file://) or without web/server.py,
+// the file cannot be fetched, so only "open a saved run" is offered.
+async function loadMenu() {
+  try {
+    const response = await fetch("menu.json", { cache: "no-store" });
+    menu = await response.json();
+  } catch {
+    $("no-server").hidden = false;
+    return;
+  }
+  for (const workload of menu.workloads) $("workload").append(new Option(workload, workload));
+  for (const algorithm of menu.algorithms) {
+    $("choice").append(new Option(algorithm.choice + ". " + algorithm.name, algorithm.choice));
+  }
+  $("quantum").value = menu.defaultQuantum;
+  $("choice").addEventListener("change", showQuantumField);
+  showQuantumField();
+  $("menu").hidden = false;
+}
+
+function selectedAlgorithm() {
+  return menu.algorithms.find((a) => a.choice === Number($("choice").value));
+}
+
+// Like the console, ask for the time quantum only for Round Robin.
+function showQuantumField() {
+  $("quantum-field").hidden = !selectedAlgorithm().needsQuantum;
+}
+
+// Sends one menu request to web/server.py, which runs the C++ program, and returns its reply.
+async function ask(path, request) {
+  showError("");
+  $("run-button").disabled = $("processes-button").disabled = true;
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(request),
+    });
+    let reply;
+    try {
+      reply = await response.json();
+    } catch {
+      throw new Error("The menu needs web/server.py running. See the README.");
+    }
+    showConsole(reply.output);
+    if (!response.ok) throw new Error(reply.error);
+    return reply;
+  } finally {
+    $("run-button").disabled = $("processes-button").disabled = false;
+  }
+}
+
+function showConsole(output) {
+  $("console").textContent = output || "";
+  $("console-box").hidden = !output;
+}
+
+$("run-button").addEventListener("click", async () => {
+  const request = { workload: $("workload").value, choice: selectedAlgorithm().choice };
+  if (selectedAlgorithm().needsQuantum) request.quantum = Number($("quantum").value);
+  try {
+    showRun((await ask("/api/run", request)).run);
+  } catch (e) {
+    showError(e.message);
+  }
+});
+
+$("processes-button").addEventListener("click", async () => {
+  const workload = $("workload").value;
+  try {
+    showProcesses(workload, (await ask("/api/processes", { workload })).processes);
+  } catch (e) {
+    showError(e.message);
+  }
+});
+
+function showProcesses(workload, processes) {
+  $("processes-title").textContent = "Processes in " + workload;
+  $("process-rows").replaceChildren(...processes.map((p) => {
+    const row = document.createElement("tr");
+    row.append(make("td", "P" + p.pid), make("td", p.arrival), make("td", p.burst), make("td", p.priority));
+    return row;
+  }));
+  showView("processes-view");
+}
+
+// ---- Opening a saved run ----
+
+// Browsers block fetch() on file:// pages, so the user picks runs/last-run.json
+// and the browser reads it here.
+$("file").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+  showError("");
+  showConsole("");
+  try {
+    showRun(JSON.parse(await file.text()));
+  } catch (e) {
+    showError("Could not read " + file.name + ": " + e.message);
+  }
+});
+
+// ---- Showing a run ----
+
+function showRun(run) {
+  if (!Array.isArray(run.slices) || run.slices.length === 0 || !Array.isArray(run.processes) || !run.averages) {
+    throw new Error("this is not a run file from the scheduler");
+  }
+  $("algorithm").textContent = run.algorithm;
+  showChart(run.slices);
+  showMetrics(run.processes, run.averages);
+  showView("run-view");
+}
+
+// Each box starts at (start - first) / total of the width and is (end - start) / total wide,
+// so a box is as wide as its duration. pid -1 is an idle slice.
+function showChart(slices) {
+  const chart = $("chart");
+  const times = $("times");
+  chart.replaceChildren();
+  times.replaceChildren();
+
+  const first = slices[0].start;
+  const total = slices[slices.length - 1].end - first;
+  const percent = (time) => (100 * (time - first) / total) + "%";
+
+  for (const slice of slices) {
+    const idle = slice.pid === -1;
+    // Each box shows its name and, under it, when it ran, e.g. "P1" and "0-10".
+    const name = idle ? "idle" : "P" + slice.pid;
+    const box = document.createElement("div");
+    box.className = idle ? "box idle" : "box";
+    box.append(make("span", name), make("span", slice.start + "-" + slice.end, "range"));
+    box.style.left = percent(slice.start);
+    box.style.width = percent(first + slice.end - slice.start);
+    if (!idle) box.style.background = COLOURS[slice.pid % COLOURS.length];
+    box.title = name + ": " + slice.start + " to " + slice.end;
+    chart.append(box);
+
+    const label = make("span", slice.start, "time");
+    label.style.left = percent(slice.start);
+    times.append(label);
+  }
+
+  // The end of the last slice closes the chart.
+  const end = make("span", slices[slices.length - 1].end, "time");
+  end.style.left = "100%";
+  times.append(end);
+}
+
+function showMetrics(processes, averages) {
+  $("rows").replaceChildren(...processes.map((p) => {
+    const row = document.createElement("tr");
+    row.append(make("td", "P" + p.pid), make("td", p.completion), make("td", p.turnaround),
+               make("td", p.waiting), make("td", p.response));
+    return row;
+  }));
+  $("averages").replaceChildren(
+    make("p", "Average waiting time: " + averages.waiting.toFixed(2)),
+    make("p", "Average turnaround time: " + averages.turnaround.toFixed(2)),
+    make("p", "Average response time: " + averages.response.toFixed(2)));
+}
+
+loadMenu();
+</script>
+</body>
+</html>

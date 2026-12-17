@@ -5,6 +5,7 @@
 #include <sstream>
 
 #include "Compare.h"
+#include "Export.h"
 #include "Gantt.h"
 #include "GanttSlice.h"
 #include "Metrics.h"
@@ -77,6 +78,11 @@ static void runAlgorithm(const Algorithm& algorithm, Process procs[], int n) {
     if (!calculateMetrics(procs, n, gantt, count, metrics)) return;
     cout << "\n";
     printMetrics(metrics);
+
+    // Save this run for web/index.html. Each run replaces the last one.
+    string name = algorithm.name;
+    if (algorithm.needsQuantum) name += " (q=" + to_string(timeQuantum) + ")";
+    exportRun(name, gantt, count, metrics);
 }
 
 // Reads one line and turns it into a whole number.

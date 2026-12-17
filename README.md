@@ -5,7 +5,7 @@ A CPU process scheduling simulator written in C++ for CS-222 Data Structures & A
 ## Build
 
 ```
-g++ -std=c++17 -Wall -o scheduler main.cpp Menu.cpp Parser.cpp Scheduler.cpp MinHeap.cpp Metrics.cpp Gantt.cpp Compare.cpp
+g++ -std=c++17 -Wall -o scheduler main.cpp Menu.cpp Parser.cpp Scheduler.cpp MinHeap.cpp Metrics.cpp Gantt.cpp Compare.cpp Export.cpp
 ```
 
 ## Run
@@ -17,6 +17,12 @@ Pass a workload file:
 ```
 
 A menu then lets you run FCFS, SJF, SRTF, Round Robin (it asks for the time quantum) or Priority (non-preemptive and preemptive; a lower number is a higher priority) on the workload, compare all of them, show the loaded processes or load another file. Each run prints the timeline, a Gantt chart and the metrics.
+
+Each run is also saved to `runs/last-run.json`, and the next run replaces it.
+To see it as a Gantt chart, open `web/index.html` in a browser, click Choose file and pick `runs/last-run.json`.
+
+For a menu in the browser that runs the scheduler for you, build it, run `python web/server.py` and open http://localhost:8000/.
+The workloads and algorithms that menu offers come from `web/menu.json`, which lists each algorithm by its console menu number.
 
 ### Comparison mode
 
